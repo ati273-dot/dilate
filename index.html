@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lab Maya — Translasi Fungsi</title>
+<style>
+  :root{
+    --blue-deep:#0B2C4D;
+    --blue-darker:#071C33;
+    --blue-line-minor: rgba(255,255,255,.06);
+    --blue-line-major: rgba(255,255,255,.15);
+    --paper:#F4F1E6;
+    --paper-dim:#E9E4D3;
+    --ink:#0B2C4D;
+    --ink-soft:#4C6785;
+    --cyan:#7EC8E3;
+    --amber:#FFB703;
+    --orange:#FB8500;
+    --red:#E63946;
+    --green:#159C8F;
+    --white:#FFFFFF;
+    --radius:10px;
+    --font-display:-apple-system,'Segoe UI Semibold','Segoe UI','Century Gothic','Helvetica Neue',Arial,sans-serif;
+    --font-body:-apple-system,'Segoe UI','Helvetica Neue',Roboto,Arial,sans-serif;
+    --font-mono:'Cascadia Code','Consolas','SFMono-Regular','Menlo','DejaVu Sans Mono','Courier New',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#04101f;font-family:var(--font-body);}
+  #viewport{width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;background:#04101f;}
+  #stage{
+    width:1280px;height:720px;position:relative;transform-origin:center center;
+    background-color:var(--blue-deep);
+    background-image:
+      linear-gradient(var(--blue-line-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--blue-line-minor) 1px, transparent 1px),
+      linear-gradient(var(--blue-line-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--blue-line-major) 1px, transparent 1px);
+    background-size: 20px 20px, 20px 20px, 100px 100px, 100px 100px;
+    box-shadow:0 0 80px rgba(0,0,0,.6);
+    overflow:hidden;
+  }
+  .corner{position:absolute;width:22px;height:22px;z-index:5;opacity:.55;pointer-events:none;}
+  .corner::before,.corner::after{content:'';position:absolute;background:var(--cyan);}
+  .corner::before{width:100%;height:2px;top:50%;transform:translateY(-50%);}
+  .corner::after{height:100%;width:2px;left:50%;transform:translateX(-50%);}
+  .tl{top:10px;left:10px;} .tr{top:10px;right:10px;} .bl{bottom:10px;left:10px;} .br{bottom:10px;right:10px;}
+
+  .header{
+    height:76px;position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
+    padding:0 28px;background:linear-gradient(180deg,var(--blue-darker),rgba(7,28,51,.9));
+    border-bottom:1px solid rgba(255,255,255,.15);
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-mark{width:38px;height:38px;flex-shrink:0;}
+  .brand-title{font-family:var(--font-display);font-weight:700;font-size:16px;color:#fff;letter-spacing:.04em;}
+  .brand-sub{font-family:var(--font-body);font-size:12px;color:var(--cyan);opacity:.85;margin-top:2px;letter-spacing:.02em;}
+  .tabs{display:flex;gap:6px;}
+  .tab-btn{
+    background:transparent;border:1px solid rgba(255,255,255,.22);color:rgba(255,255,255,.78);
+    font-family:var(--font-display);font-size:13px;padding:9px 18px;border-radius:7px 7px 0 0;
+    cursor:pointer;letter-spacing:.03em;transition:all .15s;
+  }
+  .tab-btn:hover{background:rgba(255,255,255,.09);color:#fff;}
+  .tab-btn.active{background:var(--paper);color:var(--ink);border-color:var(--paper);font-weight:700;}
+  .mute-btn{
+    width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.08);
+    border:1px solid rgba(255,255,255,.22);color:#fff;font-size:16px;cursor:pointer;flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;transition:background .15s;
+  }
+  .mute-btn:hover{background:rgba(255,255,255,.18);}
+
+  .content{position:relative;height:644px;z-index:1;}
+  .panel{position:absolute;inset:0;padding:20px 28px;display:none;color:#fff;}
+  .panel.active{display:block;animation:fadeIn .25s ease;}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .card{background:var(--paper);color:var(--ink);border-radius:var(--radius);padding:14px 16px;box-shadow:0 4px 14px rgba(0,0,0,.28);}
+  .card h3{margin:0 0 8px;font-family:var(--font-display);font-size:14px;letter-spacing:.03em;color:var(--ink);border-left:4px solid var(--orange);padding-left:8px;}
+  .card p{margin:0;font-size:12.5px;line-height:1.55;color:var(--ink-soft);}
+  .formula-box{
+    font-family:var(--font-mono);font-size:20px;font-weight:700;color:var(--ink);text-align:center;
+    background:var(--paper-dim);border-radius:8px;padding:12px;margin-top:8px;letter-spacing:.02em;
+  }
+  table.mini{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px;}
+  table.mini th{background:var(--ink);color:#fff;padding:5px 8px;text-align:left;font-family:var(--font-display);font-weight:600;}
+  table.mini td{padding:5px 8px;border-bottom:1px solid rgba(11,44,77,.15);color:var(--ink);font-family:var(--font-mono);font-size:11.5px;}
+  table.mini tr:nth-child(even) td{background:rgba(11,44,77,.04);}
+
+  /* ===== TEORI ===== */
+  .teori-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;height:100%;}
+  .teori-col{display:flex;flex-direction:column;gap:12px;}
+
+  /* ===== PROSEDUR ===== */
+  .prosedur-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;height:100%;align-content:start;margin-top:6px;}
+  .step-card{background:var(--paper);border-radius:var(--radius);padding:14px 16px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 4px 14px rgba(0,0,0,.25);}
+  .step-num{font-family:var(--font-display);font-size:22px;font-weight:700;color:var(--orange);flex-shrink:0;width:34px;}
+  .step-text{font-size:12.8px;color:var(--ink);line-height:1.5;}
+  .step-text b{color:var(--ink);}
+
+  /* ===== SIMULASI ===== */
+  .sim-layout{display:flex;gap:18px;height:100%;}
+  .sim-controls{width:310px;flex-shrink:0;display:flex;flex-direction:column;gap:10px;overflow:auto;padding-right:4px;}
+  .sim-controls::-webkit-scrollbar{width:5px;}
+  .sim-controls::-webkit-scrollbar-thumb{background:rgba(255,255,255,.25);border-radius:4px;}
+  .func-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .func-btn{
+    background:var(--blue-darker);border:1px solid rgba(255,255,255,.25);color:#fff;font-family:var(--font-display);
+    font-size:12.5px;padding:9px 4px;border-radius:7px;cursor:pointer;transition:all .15s;
+  }
+  .func-btn:hover{background:rgba(255,255,255,.12);}
+  .func-btn.active{background:var(--amber);color:var(--ink);border-color:var(--amber);font-weight:700;}
+  .slider-card{background:var(--paper);border-radius:8px;padding:10px 12px;}
+  .slider-row{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-display);font-size:12.5px;color:var(--ink);margin-bottom:4px;}
+  .slider-val{background:var(--ink);color:#fff;padding:2px 9px;border-radius:5px;font-family:var(--font-mono);font-size:12px;}
+  input[type=range]{width:100%;accent-color:var(--orange);cursor:pointer;}
+  .eq-box{background:var(--blue-darker);border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:10px 12px;}
+  .eq-label{font-size:10.5px;color:var(--cyan);letter-spacing:.06em;font-family:var(--font-display);}
+  .eq-val{font-family:var(--font-mono);font-size:15px;color:var(--amber);margin-top:4px;font-weight:700;}
+  .desc-box{background:var(--paper);border-radius:8px;padding:9px 12px;font-size:11.8px;color:var(--ink-soft);line-height:1.5;}
+  .desc-box b{color:var(--ink);}
+  .legend{display:flex;gap:14px;font-size:11.5px;color:#fff;margin-top:2px;}
+  .legend span{display:flex;align-items:center;gap:5px;}
+  .dot{width:10px;height:10px;border-radius:50%;display:inline-block;}
+  .reset-btn{
+    background:var(--orange);color:#fff;border:none;border-radius:8px;padding:11px;font-family:var(--font-display);
+    font-weight:700;font-size:13px;cursor:pointer;letter-spacing:.03em;transition:background .15s;margin-top:auto;
+  }
+  .reset-btn:hover{background:#e07600;}
+  .sim-graph{flex:1;display:flex;align-items:center;justify-content:center;}
+  #graphCanvas{background:var(--blue-darker);border:1px solid rgba(255,255,255,.18);border-radius:10px;}
+
+  /* ===== LKPD ===== */
+  .lkpd-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+  .lkpd-title{font-family:var(--font-display);font-size:15px;font-weight:700;color:#fff;}
+  .lkpd-right{display:flex;gap:10px;align-items:center;}
+  .score-pill{background:var(--paper);color:var(--ink);font-family:var(--font-display);font-weight:700;font-size:13px;padding:7px 16px;border-radius:20px;}
+  .mini-reset{background:var(--orange);color:#fff;border:none;border-radius:20px;padding:7px 16px;font-family:var(--font-display);font-weight:700;font-size:12.5px;cursor:pointer;}
+  .quiz-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px;}
+  .quiz-card{background:var(--paper);border-radius:9px;padding:11px 13px;}
+  .quiz-card.full{grid-column:1/3;}
+  .quiz-q{font-size:12.5px;font-weight:700;color:var(--ink);margin-bottom:7px;line-height:1.4;}
+  .quiz-options{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .opt-btn{
+    font-size:11.5px;text-align:left;padding:6px 8px;border-radius:6px;border:1px solid rgba(11,44,77,.25);
+    background:#fff;cursor:pointer;color:var(--ink);font-family:var(--font-body);transition:all .12s;
+  }
+  .opt-btn:hover{border-color:var(--orange);}
+  .opt-btn.correct{background:var(--green);color:#fff;border-color:var(--green);}
+  .opt-btn.wrong{background:var(--red);color:#fff;border-color:var(--red);}
+  .opt-btn.disabled{pointer-events:none;opacity:.9;}
+
+  /* ===== PENGEMBANG ===== */
+  .dev-wrap{display:flex;align-items:center;justify-content:center;height:100%;}
+  .dev-card{width:600px;background:var(--paper);border-radius:14px;padding:26px 32px;color:var(--ink);box-shadow:0 8px 30px rgba(0,0,0,.35);}
+  .dev-head{display:flex;align-items:center;gap:12px;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:10px;}
+  .dev-head-text .t1{font-family:var(--font-display);font-weight:700;font-size:16px;}
+  .dev-head-text .t2{font-size:11.5px;color:var(--ink-soft);margin-top:2px;}
+  .dev-row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed rgba(11,44,77,.22);font-size:12.5px;}
+  .dev-row .label{color:var(--ink-soft);font-weight:600;font-family:var(--font-display);font-size:11.5px;letter-spacing:.03em;}
+  .dev-row .value{text-align:right;max-width:60%;}
+  .dev-foot{margin-top:12px;font-size:11px;color:var(--ink-soft);text-align:center;font-style:italic;}
+
+  .dev-eyebrow{display:flex;align-items:center;gap:9px;margin-bottom:16px;}
+  .dev-eyebrow-text{font-family:var(--font-display);font-size:11px;letter-spacing:.14em;color:var(--ink-soft);text-transform:uppercase;}
+  .dev-eyebrow-line{flex:1;height:1px;background:repeating-linear-gradient(90deg,var(--ink) 0 6px,transparent 6px 10px);opacity:.35;}
+
+  .dev-profile{display:flex;align-items:center;gap:22px;padding:6px 0 20px;border-bottom:2px solid var(--ink);margin-bottom:16px;position:relative;}
+  .dev-photo-wrap{
+    width:118px;height:118px;border-radius:50%;flex-shrink:0;position:relative;
+    background:linear-gradient(145deg,var(--amber),var(--orange));
+    padding:4px;box-shadow:0 10px 26px rgba(11,44,77,.35), 0 0 0 6px rgba(251,133,0,.12);
+  }
+  .dev-photo-wrap::before{
+    content:'';position:absolute;inset:-9px;border-radius:50%;border:1.5px dashed rgba(11,44,77,.4);
+    animation:spinSlow 22s linear infinite;
+  }
+  @keyframes spinSlow{from{transform:rotate(0);}to{transform:rotate(360deg);}}
+  .dev-photo-inner{width:100%;height:100%;border-radius:50%;overflow:hidden;background:#fff;border:2.5px solid var(--paper);}
+  .dev-photo-inner img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block;}
+  .dev-name-block{flex:1;}
+  .dev-name{font-family:var(--font-display);font-weight:700;font-size:22px;color:var(--ink);letter-spacing:.015em;line-height:1.15;}
+  .dev-role1{font-family:var(--font-display);font-size:13.5px;color:var(--orange);font-weight:700;margin-top:6px;letter-spacing:.04em;text-transform:uppercase;}
+  .dev-role2{font-family:var(--font-body);font-size:13px;color:var(--ink-soft);margin-top:3px;font-weight:600;}
+  .dev-badge-row{display:flex;gap:8px;margin-top:10px;}
+  .dev-badge{
+    display:inline-flex;align-items:center;gap:5px;background:var(--ink);color:#fff;font-family:var(--font-mono);
+    font-size:10px;padding:4px 11px;border-radius:20px;letter-spacing:.04em;
+  }
+  .dev-badge.alt{background:transparent;color:var(--ink);border:1px solid rgba(11,44,77,.35);}
+
+  /* ===== SPLASH SCREEN ===== */
+  #splash{
+    position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 42%, #10233d 0%, #071527 62%, #050f1e 100%);
+    transition:opacity .55s ease, visibility .55s ease;
+  }
+  #splash.hide{opacity:0;visibility:hidden;pointer-events:none;}
+  .splash-icon-wrap{position:relative;width:190px;height:190px;display:flex;align-items:center;justify-content:center;margin-bottom:22px;}
+  .splash-icon-glow{
+    position:absolute;inset:-30px;border-radius:50%;
+    background:radial-gradient(circle, rgba(126,200,227,.28) 0%, rgba(126,200,227,0) 70%);
+    animation:pulseGlow 2.6s ease-in-out infinite;
+  }
+  @keyframes pulseGlow{0%,100%{transform:scale(1);opacity:.8;}50%{transform:scale(1.12);opacity:1;}}
+  .splash-icon-wrap img{
+    width:100%;height:100%;object-fit:contain;border-radius:34px;
+    box-shadow:0 12px 40px rgba(0,0,0,.55);position:relative;z-index:1;
+    animation:floatIcon 3.2s ease-in-out infinite;
+  }
+  @keyframes floatIcon{0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);}}
+  .splash-title{font-family:var(--font-display);font-weight:700;font-size:26px;color:#fff;letter-spacing:.03em;margin-bottom:4px;}
+  .splash-sub{font-family:var(--font-body);font-size:13px;color:var(--cyan);opacity:.9;margin-bottom:28px;letter-spacing:.02em;}
+  .splash-loading{width:320px;display:flex;flex-direction:column;align-items:center;gap:10px;}
+  .loading-track{width:100%;height:8px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden;border:1px solid rgba(255,255,255,.15);}
+  .loading-fill{height:100%;width:0%;border-radius:5px;background:linear-gradient(90deg,var(--cyan),var(--amber));transition:width .12s linear;}
+  .loading-text{font-family:var(--font-mono);font-size:11.5px;color:rgba(255,255,255,.75);letter-spacing:.04em;}
+  .start-btn{
+    margin-top:6px;background:var(--orange);color:#fff;border:none;border-radius:30px;
+    padding:13px 40px;font-family:var(--font-display);font-weight:700;font-size:14.5px;letter-spacing:.04em;
+    cursor:pointer;box-shadow:0 6px 20px rgba(251,133,0,.4);opacity:0;transform:translateY(10px);
+    transition:all .4s ease, background .15s ease;pointer-events:none;
+  }
+  .start-btn.show{opacity:1;transform:translateY(0);pointer-events:auto;}
+  .start-btn:hover{background:#e07600;box-shadow:0 8px 24px rgba(251,133,0,.55);}
+  .splash-hint{margin-top:14px;font-size:11px;color:rgba(255,255,255,.45);opacity:0;transition:opacity .4s ease;font-family:var(--font-body);}
+  .splash-hint.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="viewport">
+  <div id="stage">
+    <div id="splash">
+      <div class="splash-icon-wrap">
+        <div class="splash-icon-glow"></div>
+        <img src="assets/images/app-icon.png" alt="Ikon Translasi Fungsi">
+      </div>
+      <div class="splash-title">Translasi Fungsi</div>
+      <div class="splash-sub">Lab Maya Interaktif — Transformasi Fungsi · Fase F</div>
+      <div class="splash-loading" id="loadingWrap">
+        <div class="loading-track"><div class="loading-fill" id="loadingFill"></div></div>
+        <div class="loading-text" id="loadingText">Memuat lab virtual... 0%</div>
+      </div>
+      <button class="start-btn" id="startBtn">▶ MULAI</button>
+      <div class="splash-hint" id="splashHint">Klik tombol untuk mengaktifkan suara &amp; memulai</div>
+    </div>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+
+    <header class="header">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 40 40" fill="none">
+          <circle cx="20" cy="20" r="17" stroke="#7EC8E3" stroke-width="1.6"/>
+          <path d="M20 6 L20 34 M6 20 L34 20" stroke="#FFB703" stroke-width="1.6"/>
+          <circle cx="20" cy="20" r="3.2" fill="#FB8500"/>
+        </svg>
+        <div>
+          <div class="brand-title">LAB MAYA · TRANSLASI FUNGSI</div>
+          <div class="brand-sub">Transformasi Fungsi — Fase F (SMA/MA)</div>
+        </div>
+      </div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="teori">Teori</button>
+        <button class="tab-btn" data-tab="prosedur">Prosedur</button>
+        <button class="tab-btn" data-tab="simulasi">Simulasi</button>
+        <button class="tab-btn" data-tab="lkpd">LKPD</button>
+        <button class="tab-btn" data-tab="pengembang">Pengembang</button>
+      </nav>
+      <button id="muteBtn" class="mute-btn" title="Aktif/nonaktifkan suara">🔊</button>
+    </header>
+
+    <main class="content">
+
+      <!-- TEORI -->
+      <section id="teori" class="panel active">
+        <div class="teori-grid">
+          <div class="teori-col">
+            <div class="card">
+              <h3>Definisi Translasi</h3>
+              <p>Translasi (pergeseran) adalah transformasi geometri yang memindahkan setiap titik pada grafik fungsi sejauh vektor tertentu (h, k), tanpa mengubah bentuk maupun ukuran grafik aslinya.</p>
+            </div>
+            <div class="card">
+              <h3>Rumus Umum</h3>
+              <p>Jika titik (x, y) pada grafik f(x) ditranslasikan oleh vektor (h, k), maka bayangannya adalah titik (x + h, y + k) pada grafik fungsi baru g:</p>
+              <div class="formula-box">g(x) = f(x − h) + k</div>
+            </div>
+            <div class="card">
+              <h3>Aturan Arah Pergeseran</h3>
+              <table class="mini">
+                <tr><th>Nilai</th><th>Arah Pergeseran Grafik</th></tr>
+                <tr><td>h &gt; 0</td><td>ke KANAN sejauh h satuan</td></tr>
+                <tr><td>h &lt; 0</td><td>ke KIRI sejauh |h| satuan</td></tr>
+                <tr><td>k &gt; 0</td><td>ke ATAS sejauh k satuan</td></tr>
+                <tr><td>k &lt; 0</td><td>ke BAWAH sejauh |k| satuan</td></tr>
+              </table>
+            </div>
+          </div>
+          <div class="teori-col">
+            <div class="card">
+              <h3>Contoh Penerapan</h3>
+              <table class="mini">
+                <tr><th>Fungsi Asal f(x)</th><th>Vektor (h, k)</th><th>Fungsi Hasil g(x)</th></tr>
+                <tr><td>x²</td><td>(3, 2)</td><td>(x − 3)² + 2</td></tr>
+                <tr><td>|x|</td><td>(−2, 4)</td><td>|x + 2| + 4</td></tr>
+                <tr><td>x³</td><td>(1, −5)</td><td>(x − 1)³ − 5</td></tr>
+                <tr><td>sin(x)</td><td>(0, −3)</td><td>sin(x) − 3</td></tr>
+              </table>
+            </div>
+            <div class="card">
+              <h3>Catatan Penting</h3>
+              <p>Translasi hanya mengubah <b>posisi</b> grafik pada bidang koordinat. Kecekungan, kemiringan, dan ukuran (bentuk) grafik tetap sama seperti fungsi asalnya — grafik hanya "digeser", bukan diperbesar, diperkecil, atau dibalik.</p>
+            </div>
+            <div class="card">
+              <h3>Menentukan Vektor dari Persamaan</h3>
+              <p>Untuk menentukan (h, k) dari g(x) = f(x − h) + k: nilai h dibaca sebagai lawan tanda di dalam kurung (mis. (x + 3) berarti h = −3), sedangkan k adalah bilangan yang dijumlahkan/dikurangkan di luar fungsi.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROSEDUR -->
+      <section id="prosedur" class="panel">
+        <div class="card" style="margin-bottom:2px;">
+          <h3>Langkah Penggunaan Simulasi</h3>
+          <p>Ikuti langkah-langkah berikut secara berurutan untuk mengeksplorasi konsep translasi fungsi pada tab Simulasi.</p>
+        </div>
+        <div class="prosedur-grid">
+          <div class="step-card"><div class="step-num">1</div><div class="step-text">Buka tab <b>Simulasi</b>, lalu pilih salah satu fungsi dasar f(x): Kuadrat, Nilai Mutlak, Kubik, atau Sinus.</div></div>
+          <div class="step-card"><div class="step-num">2</div><div class="step-text">Geser slider <b>h (horizontal)</b> dan amati ke arah mana grafik kuning (hasil translasi) berpindah dari grafik biru (asli).</div></div>
+          <div class="step-card"><div class="step-num">3</div><div class="step-text">Geser slider <b>k (vertikal)</b> dan amati perpindahan grafik ke atas atau ke bawah.</div></div>
+          <div class="step-card"><div class="step-num">4</div><div class="step-text">Perhatikan <b>vektor translasi</b> (panah oranye) yang menghubungkan titik acuan asli dengan titik acuan hasil translasi.</div></div>
+          <div class="step-card"><div class="step-num">5</div><div class="step-text">Baca persamaan hasil translasi <b>g(x)</b> yang diperbarui otomatis pada panel kontrol setiap slider digeser.</div></div>
+          <div class="step-card"><div class="step-num">6</div><div class="step-text">Tekan tombol <b>Reset</b> untuk mengembalikan simulasi ke kondisi awal, lalu uji pemahamanmu di tab <b>LKPD</b>.</div></div>
+        </div>
+      </section>
+
+      <!-- SIMULASI -->
+      <section id="simulasi" class="panel">
+        <div class="sim-layout">
+          <div class="sim-controls">
+            <div class="eq-box">
+              <div class="eq-label">FUNGSI ASAL</div>
+              <div class="eq-val" id="fxLabel" style="color:var(--cyan);">f(x) = 0.5x²</div>
+            </div>
+            <div class="func-grid">
+              <button class="func-btn active" data-fn="kuadrat">Kuadrat</button>
+              <button class="func-btn" data-fn="mutlak">Nilai Mutlak</button>
+              <button class="func-btn" data-fn="kubik">Kubik</button>
+              <button class="func-btn" data-fn="sinus">Sinus</button>
+            </div>
+            <div class="slider-card">
+              <div class="slider-row"><span>Translasi Horizontal (h)</span><span class="slider-val" id="hVal">0</span></div>
+              <input type="range" id="hSlider" min="-6" max="6" value="0" step="1">
+            </div>
+            <div class="slider-card">
+              <div class="slider-row"><span>Translasi Vertikal (k)</span><span class="slider-val" id="kVal">0</span></div>
+              <input type="range" id="kSlider" min="-6" max="6" value="0" step="1">
+            </div>
+            <div class="eq-box">
+              <div class="eq-label">PERSAMAAN HASIL TRANSLASI</div>
+              <div class="eq-val" id="gxLabel">g(x) = 0.5x²</div>
+            </div>
+            <div class="desc-box" id="descBox">Grafik <b>tidak bergeser</b> — nilai h dan k masih 0.</div>
+            <div class="legend">
+              <span><span class="dot" style="background:var(--cyan);"></span>f(x) asli</span>
+              <span><span class="dot" style="background:var(--amber);"></span>g(x) hasil</span>
+              <span><span class="dot" style="background:var(--orange);"></span>vektor</span>
+            </div>
+            <button class="reset-btn" id="resetSim">↺ RESET SIMULASI</button>
+          </div>
+          <div class="sim-graph">
+            <canvas id="graphCanvas" width="800" height="560"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- LKPD -->
+      <section id="lkpd" class="panel">
+        <div class="lkpd-header">
+          <div class="lkpd-title">LKPD — Lembar Kerja Peserta Didik: Translasi Fungsi</div>
+          <div class="lkpd-right">
+            <div class="score-pill">Skor: <span id="scoreVal">0</span> / 5</div>
+            <button class="mini-reset" id="resetQuiz">↺ Ulangi</button>
+          </div>
+        </div>
+        <div class="quiz-grid" id="quizGrid"></div>
+      </section>
+
+      <!-- PENGEMBANG -->
+      <section id="pengembang" class="panel">
+        <div class="dev-wrap">
+          <div class="dev-card">
+            <div class="dev-eyebrow">
+              <svg width="22" height="22" viewBox="0 0 40 40" fill="none">
+                <circle cx="20" cy="20" r="17" stroke="#0B2C4D" stroke-width="1.8"/>
+                <path d="M20 6 L20 34 M6 20 L34 20" stroke="#FB8500" stroke-width="1.8"/>
+                <circle cx="20" cy="20" r="3.2" fill="#0B2C4D"/>
+              </svg>
+              <span class="dev-eyebrow-text">Kartu Pengembang &middot; Lab Maya Translasi Fungsi</span>
+              <span class="dev-eyebrow-line"></span>
+            </div>
+
+            <div class="dev-profile">
+              <div class="dev-photo-wrap">
+                <div class="dev-photo-inner">
+                  <img src="assets/images/ati-yuliati.png" alt="Foto Ati Yuliati, S.Pd.">
+                </div>
+              </div>
+              <div class="dev-name-block">
+                <div class="dev-name">Ati Yuliati, S.Pd.</div>
+                <div class="dev-role1">Guru Matematika</div>
+                <div class="dev-role2">SMAN 1 Majalengka</div>
+                <div class="dev-badge-row">
+                  <span class="dev-badge">✎ PENGEMBANG LAB</span>
+                  <span class="dev-badge alt">FASE F · SMA/MA</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="dev-row"><span class="label">MATA PELAJARAN</span><span class="value">Matematika — Transformasi Fungsi</span></div>
+            <div class="dev-row"><span class="label">JENJANG / FASE</span><span class="value">Fase F (Kelas XI–XII SMA/MA)</span></div>
+            <div class="dev-row"><span class="label">SUBMATERI</span><span class="value">Translasi (Pergeseran) Grafik Fungsi</span></div>
+            <div class="dev-row"><span class="label">TEKNOLOGI</span><span class="value">HTML5, CSS3, JavaScript · Canvas API &amp; Audio File (.wav)</span></div>
+            <div class="dev-row"><span class="label">VERSI / TAHUN</span><span class="value">v1.0 — 2026</span></div>
+            <div class="dev-row"><span class="label">ACUAN</span><span class="value">Capaian Pembelajaran Matematika Fase F, Kurikulum Merdeka</span></div>
+            <div class="dev-foot">Dirancang sebagai media pembelajaran mandiri untuk memvisualisasikan konsep translasi fungsi secara interaktif.</div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<script>
+/* ---------- AUDIO: memuat file suara dari assets/sound ---------- */
+let muted = false;
+const soundFiles = {
+  click:   'assets/sound/click.wav',
+  tab:     'assets/sound/tab.wav',
+  slider:  'assets/sound/slider.wav',
+  correct: 'assets/sound/correct.wav',
+  wrong:   'assets/sound/wrong.wav',
+  reset:   'assets/sound/reset.wav',
+  tick:    'assets/sound/tick.wav',
+  ready:   'assets/sound/ready.wav',
+  start:   'assets/sound/start.wav'
+};
+const soundCache = {};
+Object.keys(soundFiles).forEach(key=>{
+  const a = new Audio(soundFiles[key]);
+  a.preload = 'auto';
+  soundCache[key] = a;
+});
+function playSound(name){
+  if(muted) return;
+  const base = soundCache[name];
+  if(!base) return;
+  const node = base.cloneNode(true);
+  node.volume = 1.0;
+  node.play().catch(()=>{ /* diblokir browser sebelum interaksi pengguna, aman diabaikan */ });
+}
+const sndClick   = ()=>playSound('click');
+const sndTab     = ()=>playSound('tab');
+const sndSlider  = ()=>playSound('slider');
+const sndCorrect = ()=>playSound('correct');
+const sndWrong   = ()=>playSound('wrong');
+const sndReset   = ()=>playSound('reset');
+
+const muteBtn = document.getElementById('muteBtn');
+muteBtn.addEventListener('click', ()=>{
+  muted = !muted;
+  muteBtn.textContent = muted ? '🔇' : '🔊';
+  if(!muted) sndClick();
+});
+
+/* ---------- SPLASH SCREEN: LOADING + START ---------- */
+(function(){
+  const fill = document.getElementById('loadingFill');
+  const text = document.getElementById('loadingText');
+  const startBtn = document.getElementById('startBtn');
+  const loadingWrap = document.getElementById('loadingWrap');
+  const splashHint = document.getElementById('splashHint');
+  const splash = document.getElementById('splash');
+
+  let progress = 0;
+  const timer = setInterval(()=>{
+    progress += Math.random()*11 + 6;
+    if(progress >= 100){
+      progress = 100;
+      clearInterval(timer);
+      fill.style.width = '100%';
+      text.textContent = 'Lab virtual siap digunakan!';
+      loadingWrap.style.opacity = '0';
+      setTimeout(()=>{
+        loadingWrap.style.display = 'none';
+        startBtn.classList.add('show');
+        splashHint.classList.add('show');
+        playSound('ready');
+      }, 350);
+      return;
+    }
+    fill.style.width = progress + '%';
+    text.textContent = 'Memuat lab virtual... ' + Math.floor(progress) + '%';
+    playSound('tick');
+  }, 220);
+
+  startBtn.addEventListener('click', ()=>{
+    playSound('start');
+    splash.classList.add('hide');
+  });
+})();
+
+/* ---------- FIT TO SCREEN (16:9, no scroll) ---------- */
+const stage = document.getElementById('stage');
+function fit(){
+  const scale = Math.min(window.innerWidth/1280, window.innerHeight/720);
+  stage.style.transform = `scale(${scale})`;
+}
+window.addEventListener('resize', fit); fit();
+
+
+/* ---------- TAB SWITCHING ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.tab).classList.add('active');
+    sndTab();
+  });
+});
+
+/* ---------- SIMULASI ---------- */
+const canvas = document.getElementById('graphCanvas');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+const unitsX = 20, unitsY = 14;
+const scaleX = W/unitsX, scaleY = H/unitsY;
+const cx = W/2, cy = H/2;
+const toSX = x => cx + x*scaleX;
+const toSY = y => cy - y*scaleY;
+
+const FUNCS = {
+  kuadrat: { f: t=>0.5*t*t, label:'0.5x²', wrap:(s)=>`(${s})²`, coeff:'0.5', kind:'pow2' },
+  mutlak:  { f: t=>Math.abs(t), label:'|x|', wrap:(s)=>`|${s}|`, coeff:'', kind:'abs' },
+  kubik:   { f: t=>0.2*t*t*t, label:'0.2x³', wrap:(s)=>`(${s})³`, coeff:'0.2', kind:'pow3' },
+  sinus:   { f: t=>3*Math.sin(t), label:'3·sin(x)', wrap:(s)=>`sin(${s})`, coeff:'3·', kind:'sin' }
+};
+let currentFn = 'kuadrat';
+let h = 0, k = 0;
+
+function drawGrid(){
+  ctx.clearRect(0,0,W,H);
+  ctx.lineWidth = 1;
+  for(let x=-unitsX/2; x<=unitsX/2; x++){
+    ctx.strokeStyle = (x%5===0) ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.07)';
+    ctx.beginPath(); ctx.moveTo(toSX(x),0); ctx.lineTo(toSX(x),H); ctx.stroke();
+  }
+  for(let y=-unitsY/2; y<=unitsY/2; y++){
+    ctx.strokeStyle = (y%5===0) ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.07)';
+    ctx.beginPath(); ctx.moveTo(0,toSY(y)); ctx.lineTo(W,toSY(y)); ctx.stroke();
+  }
+  // axes
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(cx,H); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.font = '10px JetBrains Mono';
+  for(let x=-8; x<=8; x+=2){ if(x!==0) ctx.fillText(x, toSX(x)-4, cy+13); }
+  for(let y=-6; y<=6; y+=2){ if(y!==0) ctx.fillText(y, cx+5, toSY(y)+3); }
+  ctx.fillText('x', W-14, cy-8); ctx.fillText('y', cx+7, 12);
+}
+
+function plot(fn, shiftH, shiftK, color, width){
+  ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+  let penDown = false;
+  for(let px=0; px<=W; px+=2){
+    const x = (px-cx)/scaleX;
+    const y = fn(x-shiftH)+shiftK;
+    const py = toSY(y);
+    if(py < -40 || py > H+40){ penDown = false; continue; }
+    if(!penDown){ ctx.moveTo(px,py); penDown = true; } else { ctx.lineTo(px,py); }
+  }
+  ctx.stroke();
+}
+
+function drawVector(){
+  const x0 = toSX(0), y0 = toSY(0);
+  const x1 = toSX(h), y1 = toSY(k);
+  // original point
+  ctx.fillStyle = '#7EC8E3'; ctx.beginPath(); ctx.arc(x0,y0,5,0,7); ctx.fill();
+  if(h!==0 || k!==0){
+    ctx.setLineDash([5,4]); ctx.strokeStyle = '#FB8500'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0,y0); ctx.lineTo(x1,y1); ctx.stroke();
+    ctx.setLineDash([]);
+    // arrowhead
+    const ang = Math.atan2(y1-y0, x1-x0);
+    ctx.fillStyle = '#FB8500';
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    ctx.lineTo(x1-10*Math.cos(ang-0.4), y1-10*Math.sin(ang-0.4));
+    ctx.lineTo(x1-10*Math.cos(ang+0.4), y1-10*Math.sin(ang+0.4));
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.fillStyle = '#FFB703'; ctx.beginPath(); ctx.arc(x1,y1,5,0,7); ctx.fill();
+}
+
+function fmtShift(){
+  return h===0 ? 'x' : `x ${h>0?'−':'+'} ${Math.abs(h)}`;
+}
+function fmtK(){
+  return k===0 ? '' : ` ${k>0?'+':'−'} ${Math.abs(k)}`;
+}
+function updateEquations(){
+  const def = FUNCS[currentFn];
+  document.getElementById('fxLabel').textContent = `f(x) = ${def.label}`;
+  const inner = fmtShift();
+  const coeffTxt = def.kind==='sin' ? '3·' : (def.kind==='abs' ? '' : (def.kind==='pow3'?'0.2':'0.5'));
+  let body;
+  if(def.kind==='pow2') body = `0.5(${inner})²`;
+  else if(def.kind==='abs') body = `|${inner}|`;
+  else if(def.kind==='pow3') body = `0.2(${inner})³`;
+  else body = `3·sin(${inner})`;
+  document.getElementById('gxLabel').textContent = `g(x) = ${body}${fmtK()}`;
+
+  const hDesc = h===0 ? 'tidak bergeser secara horizontal' : (h>0 ? `bergeser ${h} satuan ke KANAN` : `bergeser ${Math.abs(h)} satuan ke KIRI`);
+  const kDesc = k===0 ? 'tidak bergeser secara vertikal' : (k>0 ? `bergeser ${k} satuan ke ATAS` : `bergeser ${Math.abs(k)} satuan ke BAWAH`);
+  document.getElementById('descBox').innerHTML = (h===0 && k===0)
+    ? 'Grafik <b>tidak bergeser</b> — nilai h dan k masih 0.'
+    : `Grafik <b>${hDesc}</b> dan <b>${kDesc}</b> dibandingkan grafik asli.`;
+}
+
+function render(){
+  drawGrid();
+  const def = FUNCS[currentFn];
+  plot(def.f, 0, 0, '#7EC8E3', 2.4);
+  plot(def.f, h, k, '#FFB703', 2.6);
+  drawVector();
+  updateEquations();
+}
+
+document.querySelectorAll('.func-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.func-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFn = btn.dataset.fn;
+    sndClick(); render();
+  });
+});
+const hSlider = document.getElementById('hSlider');
+const kSlider = document.getElementById('kSlider');
+hSlider.addEventListener('input', ()=>{ h = parseInt(hSlider.value); document.getElementById('hVal').textContent=h; render(); });
+kSlider.addEventListener('input', ()=>{ k = parseInt(kSlider.value); document.getElementById('kVal').textContent=k; render(); });
+hSlider.addEventListener('change', sndSlider);
+kSlider.addEventListener('change', sndSlider);
+
+document.getElementById('resetSim').addEventListener('click', ()=>{
+  h=0; k=0; currentFn='kuadrat';
+  hSlider.value=0; kSlider.value=0;
+  document.getElementById('hVal').textContent='0'; document.getElementById('kVal').textContent='0';
+  document.querySelectorAll('.func-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector('.func-btn[data-fn="kuadrat"]').classList.add('active');
+  sndReset(); render();
+});
+render();
+
+/* ---------- LKPD QUIZ ---------- */
+const QUESTIONS = [
+  { q:'1. Grafik f(x) = x² digeser 4 satuan ke kanan. Persamaan grafik hasil translasinya adalah...',
+    opts:['g(x) = (x − 4)²','g(x) = (x + 4)²','g(x) = x² − 4','g(x) = x² + 4'], correct:0 },
+  { q:'2. Fungsi f(x) = |x| ditranslasikan oleh vektor (−2, 5). Persamaan bayangannya adalah...',
+    opts:['g(x) = |x − 2| + 5','g(x) = |x + 2| + 5','g(x) = |x + 2| − 5','g(x) = |x| + 3'], correct:1 },
+  { q:'3. Jika hasil translasi f(x) = x³ adalah g(x) = (x + 1)³ − 6, maka vektor translasinya (h, k) adalah...',
+    opts:['(1, −6)','(−1, −6)','(1, 6)','(−1, 6)'], correct:1 },
+  { q:'4. Pernyataan yang BENAR tentang translasi grafik fungsi adalah...',
+    opts:['Nilai h negatif menggeser grafik ke kanan','Nilai k negatif menggeser grafik ke atas','Nilai h positif menggeser grafik ke kanan','Translasi mengubah bentuk grafik'], correct:2 },
+  { q:'5. Grafik f(x) = sin(x) digeser 2 satuan ke atas tanpa pergeseran horizontal. Fungsi barunya adalah...',
+    opts:['g(x) = sin(x) + 2','g(x) = sin(x + 2)','g(x) = sin(x − 2)','g(x) = sin(x) − 2'], correct:0 }
+];
+let score = 0;
+const quizGrid = document.getElementById('quizGrid');
+
+function buildQuiz(){
+  quizGrid.innerHTML = '';
+  score = 0;
+  document.getElementById('scoreVal').textContent = score;
+  QUESTIONS.forEach((item, qi)=>{
+    const card = document.createElement('div');
+    card.className = 'quiz-card' + (qi===4 ? ' full' : '');
+    const qEl = document.createElement('div');
+    qEl.className = 'quiz-q'; qEl.textContent = item.q;
+    card.appendChild(qEl);
+    const optWrap = document.createElement('div');
+    optWrap.className = 'quiz-options';
+    item.opts.forEach((opt, oi)=>{
+      const b = document.createElement('button');
+      b.className = 'opt-btn'; b.textContent = opt;
+      b.addEventListener('click', ()=>{
+        const buttons = optWrap.querySelectorAll('.opt-btn');
+        buttons.forEach(bb=>bb.classList.add('disabled'));
+        if(oi === item.correct){
+          b.classList.add('correct'); score++; sndCorrect();
+        } else {
+          b.classList.add('wrong'); sndWrong();
+          buttons[item.correct].classList.add('correct');
+        }
+        document.getElementById('scoreVal').textContent = score;
+      });
+      optWrap.appendChild(b);
+    });
+    card.appendChild(optWrap);
+    quizGrid.appendChild(card);
+  });
+}
+buildQuiz();
+document.getElementById('resetQuiz').addEventListener('click', ()=>{ sndReset(); buildQuiz(); });
+</script>
+</body>
+</html>
